@@ -11,30 +11,28 @@ Have you ever wanted to use `snake_case` in Nix? No? Neither do I. Anyway, here 
 <tr>
 <td><pre lang="nix"><code>{ lib }:
 let
-  p = ./flake.nix;
-  d = dirOf p;
-  fs = builtins.attrNames (builtins.readDir d);
-  n = builtins.length fs;
+  path = ./flake.nix;
+  dir = dirOf path;
+  files = builtins.readDir dir;
+  names = lib.attrNames files;
 in
 {
-  file = baseNameOf p;
-  first = lib.escapeXML (builtins.head fs);
-  label = "${toString n} files in ${toString d}";
-}
-</code></pre></td>
+  file = baseNameOf path;
+  json = builtins.toJSON names;
+  str = builtins.toFile "p" (toString dir);
+}</code></pre></td>
 <td><pre lang="nix"><code>{ lib }:
 let
-  p = ./flake.nix;
-  d = dir_of p;
-  fs = builtins.attr_names (builtins.read_dir d);
-  n = builtins.length fs;
+  path = ./flake.nix;
+  dir = dir_of path;
+  files = builtins.read_dir dir;
+  names = lib.attr_names files;
 in
 {
-  file = base_name_of p;
-  first = lib.escape_xml (builtins.head fs);
-  label = "${to_string n} files in ${to_string d}";
-}
-</code></pre></td>
+  file = base_name_of path;
+  json = builtins.to_json names;
+  str = builtins.to_file "p" (to_string dir);
+}</code></pre></td>
 </tr>
 </table>
 

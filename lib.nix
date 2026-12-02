@@ -27,6 +27,7 @@ let
     "Y"
     "Z"
   ];
+
   lowerChars = [
     "a"
     "b"
@@ -55,9 +56,14 @@ let
     "y"
     "z"
   ];
-  toLower = builtins.replaceStrings upperChars lowerChars;
 
-  toSnakeCase =
+  toLower = builtins.replaceStrings upperChars lowerChars;
+  toUpper = builtins.replaceStrings lowerChars upperChars;
+
+  toSnakeCase' =
+    {
+      scream ? false,
+    }:
     string:
     let
       applySplit =
@@ -70,10 +76,14 @@ let
 
       step1 = applySplit "([A-Z]+)([A-Z][a-rt-z]|[A-Z]s[a-z])" string;
       step2 = applySplit "([a-z0-9])([A-Z])" step1;
+      func = if scream then toUpper else toLower;
     in
-    toLower step2;
+    func step2;
 
-  snakifyAttrs =
+  snakifyAttrs' =
+    {
+      scream ? false,
+    }:
     {
       target,
       keep_original ? true,
@@ -104,7 +114,7 @@ let
 
             renamed = builtins.listToAttrs (
               builtins.map (name: {
-                name = toSnakeCase name;
+                name = toSnakeCase' { inherit scream; } name;
                 value = updated.${name};
               }) names
             );
@@ -119,23 +129,26 @@ let
     in
     if depth <= 0 then goUnlimited "" target else goLimited depth "" target;
 
-  snakeImport =
-    let
-      globalBuiltins = [
-        "baseNameOf"
-        "derivationStrict"
-        "dirOf"
-        "fetchGit"
-        "fetchMercurial"
-        "fetchTarball"
-        "fromTOML"
-        "isNull"
-        "removeAttrs"
-        "scopedImport"
-        "toString"
-      ];
+  globalBuiltins = [
+    "baseNameOf"
+    "derivationStrict"
+    "dirOf"
+    "fetchGit"
+    "fetchMercurial"
+    "fetchTarball"
+    "fromTOML"
+    "isNull"
+    "removeAttrs"
+    "scopedImport"
+    "toString"
+  ];
 
-      snakeBuiltins = snakifyAttrs {
+  snakeImport' =
+    {
+      scream ? false,
+    }:
+    let
+      snakeBuiltins = snakifyAttrs' { inherit scream; } {
         target = builtins;
         depth = 0;
         skip = [ ];
@@ -147,7 +160,7 @@ let
           if builtins.hasAttr name builtins then
             [
               {
-                name = toSnakeCase name;
+                name = toSnakeCase' { inherit scream; } name;
                 value = builtins.getAttr name builtins;
               }
             ]
@@ -157,25 +170,41 @@ let
       );
 
       scopedImport = extraScope: builtins.scopedImport (scope // extraScope);
+      import = builtins.scopedImport scope;
 
-      scope = extraGlobals // {
-        inherit scopedImport;
-
-        import = builtins.scopedImport scope;
-        scoped_import = scopedImport;
-
-        builtins = snakeBuiltins // {
-          inherit scopedImport;
-          scoped_import = scopedImport;
+      imports =
+        (
+          if scream then
+            {
+              IMPORT = import;
+              SCOPED_IMPORT = scopedImport;
+            }
+          else
+            {
+              scoped_import = scopedImport;
+            }
+        )
+        // {
+          inherit scopedImport import;
         };
+
+      builtin = snakeBuiltins // imports;
+      subscope = (if scream then { BUILTINS = builtin; } else { }) // {
+        builtins = builtin;
       };
+
+      scope = extraGlobals // imports // subscope;
     in
     scopedImport scope;
-
 in
 {
-  inherit toSnakeCase snakifyAttrs snakeImport;
-  to_snake_case = toSnakeCase;
-  snakify_attrs = snakifyAttrs;
-  snake_import = snakeImport;
+  inherit snakifyAttrs' toSnakeCase' snakeImport';
+
+  snakify_attrs = snakifyAttrs' { scream = false; };
+  to_snake_case = toSnakeCase' { scream = false; };
+  snake_import = snakeImport' { scream = false; };
+
+  SCREAMING_SNAKIFY_ATTRS = snakifyAttrs' { scream = true; };
+  TO_SCREAMING_SNAKE_CASE = toSnakeCase' { scream = true; };
+  SCREAMING_SNAKE_IMPORT = snakeImport' { scream = true; };
 }
